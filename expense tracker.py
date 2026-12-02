@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from functools import reduce
 
 '''
-pythonnproject
+python project
 name: henley nichols
 date: 12/1/2026
 description: a python program to take user input or a file to track expenses and unusual expenses
@@ -58,7 +58,7 @@ class expenses:
                     # Separates the expense name from its amount.
                     category, amount = line[0].split(':')
                     csv_data_list.append(
-                        [category.strip(), amount.strip()]
+                        [category.strip(), float(amount.strip())]
                     )
 
         # Returns an expenses object containing the imported data.
@@ -75,10 +75,10 @@ class expenses:
 
             for line in reader:
                 # Separates the expense name from its amount.
-                category, amount = line[0].split(':')
-                json_data_list.append(
-                    [category.strip(), amount.strip()]
-                )
+                    category, amount = line.split(":")
+                    json_data_list.append(
+                    [category.strip(), float(amount.strip())]
+                    )
 
         # Returns an expenses object containing the imported data.
         return cls(json_data_list)
@@ -114,32 +114,48 @@ class expenses:
 
         # Checks each expense to determine whether it belongs to a category.
         for category, amount in self.list:
-            category = category.strip().lower() # gets the category
-            amount = float(amount) # turns amount into a float
+            category = category.strip().lower() # gets category
+            amount = float(amount) # makes amount a float
 
             found = False # sets found to false
 
-            # Compares the expense name against the values in each category.
+            # stores categories with unknown or unexpected in the name
+            if "unknown" in category or "unexpected" in category: # checks if words unknown or unexpected are in the category
+                unusual_expenses.append([category, amount]) # appends category and amount to unusual_expenses
+                continue
+
+            # Checks whether the expense matches an existing category.
             for name, words in category_files.items():
-                if any(word in category.split() for word in words):
-                    found = True # turns found to true
+                if any(word in category for word in words):
+                    found = True
                     break
 
-            # Adds expenses that do not match an existing category
+            # Adds expenses that do not match an existing category.
             if not found and category not in unusual:
-                unusual_expenses.append([category, amount]) # appends category and amount to unusual_expenses
+                unusual_expenses.append([category, amount])
 
-            # Keeps expenses identified as unusual in the list.
+            # Keeps previously identified unusual expenses.
             elif category in unusual:
-                unusual_expenses.append([category, amount]) # appends category and amount to unusual_expenses
+                unusual_expenses.append([category, amount])
 
-        updated_unusual = []
 
-        # Asks the user to categorize any unusual expenses.
-        if unusual_expenses:
-            updated_unusual = expenses.category_add(unusual_expenses)
+        updated_unusual = [] # initalizes updated_unusual to be empty
 
-        # Reloads the category files because the user may have added keywords.
+        needs_cat = [] # initalizes needs_cat to be empty
+
+        for category, amount in unusual_expenses:
+            if "unknown" in category or "unexpected" in category:
+                updated_unusual.append([category, amount])
+            else:
+                needs_cat.append([category, amount])
+
+        # Only asks about expenses that need categorizing.
+        if needs_cat:
+            updated_unusual.extend(
+            expenses.category_add(needs_cat)
+            )
+
+        # reopens the category files because the user may have added keywords.
         category_files = {
             category: Path(f"{category}.txt").read_text(
             encoding="utf-8").lower().split()
@@ -180,11 +196,11 @@ class expenses:
 
         with open("monthly.txt", "r", encoding="utf-8") as monthly_file: # opens monthly.txt as monthly_file
             for value in monthly_file: # gets each value in monthly_file
-                if value.strip(): # checks if values exists
                     y.append(float(value)) # appends all current months expense values to y
 
         with open("monthly.txt", "w", encoding="utf-8") as monthly_file: # opens monthly.txt as monthly_file
-                            monthly_file.write(f"{y}\n") # writes new values into the monthly.txt
+            for value in y:
+                monthly_file.write(f"{value}\n") # writes new values into the monthly.txt
         
         months = enumerate(y, start=1) # gets months based of number of y values
 
@@ -193,22 +209,20 @@ class expenses:
 
         n = len(x) # sets n equal to the length of x
 
-        if n < 2: # checks if there is more than two months
-            print("Not enough months to provide accurate predictions.")
+        if n < 2: # checks if there is less than two months
+            print("\nNot enough months to provide accurate predictions.")
             return # returns nothing
 
         y_mean = sum(y) / n # calculates y_mean
         x_mean = sum(x) / n # calculates x_mean
 
-        for num in range(n): # loops through till it reaches n - 1
-            numerator = 0 if num == 0 else numerator # sets numerator to zero if num equals zero
-            numerator += (x[num] - x_mean) * (y[num] - y_mean) # calculates the numerator
+        numerator = sum((x[i] - x_mean) * (y[i] - y_mean) for i in range(n)) # calculates the numerator
 
         denominator = sum((value - x_mean) ** 2 for value in x ) # calculates the denominator
     
 
         if denominator == 0: # checks if denominator equals zero
-            print("Not enough months provided to get accurate data") # prints message
+            print("\nNot enough months provided to get accurate data") # prints message
             return # returns nothing
 
         # Calculate slope and intercept
@@ -219,7 +233,7 @@ class expenses:
         prediction = slope * (n + 1) + intercept
         prediction = max(0.0, prediction) # makes sure prediction doesnt equal zero
 
-        print(f"Next month's predicted expenses: ${prediction:.2f}") # prints prediction
+        print(f"\nNext month's predicted expenses: ${prediction:.2f}") # prints prediction
 
         return prediction #returns prediction
 
@@ -333,7 +347,7 @@ def user_choice(yes_or_no):
 
     # If the user chooses yes, asks for a file to import.
     if yes_or_no.lower() == 'y': # checks if user inputs y
-        filename = input("Please input file name: ") 
+        filename = input("Please drag and drop file from file system: ") 
 
         if filename.endswith(".csv"): # checks if the file provided end in csv
             monthly = expenses.from_csv_file(filename) # creates an expenses object from a csv file
