@@ -3,6 +3,7 @@ import csv
 import json
 from pathlib import Path
 import matplotlib.pyplot as plt
+from functools import reduce
 
 '''
 pythonnproject
@@ -18,7 +19,8 @@ categories = {
     "shopping": ["clothes", "jewelry", "shopping"],
     "food": ["restaurant", "groceries", "food"],
     "other": ["other"],
-    "unusual": []
+    "unusual": [],
+    "monthly": []
 }
 
 
@@ -120,30 +122,27 @@ class expenses:
             # Compares the expense name against the values in each category.
             for name, words in category_files.items():
                 if any(word in category.split() for word in words):
-                    found = True # turns false to true
+                    found = True # turns found to true
                     break
 
             # Adds expenses that do not match an existing category
             if not found and category not in unusual:
                 unusual_expenses.append([category, amount]) # appends category and amount to unusual_expenses
 
-            # Keeps expenses already identified as unusual in the list.
+            # Keeps expenses identified as unusual in the list.
             elif category in unusual:
                 unusual_expenses.append([category, amount]) # appends category and amount to unusual_expenses
 
         updated_unusual = []
 
-        # Asks the user to categorize any newly discovered unusual expenses.
+        # Asks the user to categorize any unusual expenses.
         if unusual_expenses:
-            updated_unusual = expenses.category_add(
-                unusual_expenses
-            )
+            updated_unusual = expenses.category_add(unusual_expenses)
 
         # Reloads the category files because the user may have added keywords.
         category_files = {
             category: Path(f"{category}.txt").read_text(
-                encoding="utf-8"
-            ).lower().split()
+            encoding="utf-8").lower().split()
             for category in total_dict
         }
 
@@ -165,12 +164,67 @@ class expenses:
                     total_dict[name] += amount
                     break
 
+        next_months = expenses.monthly_expenses(total_dict) 
         # Returns the unusual expenses and the calculated category totals.
-        return updated_unusual, total_dict
+        return updated_unusual, total_dict, next_months
 
+   
+    @staticmethod
+    def monthly_expenses(dict):
+        x = []
+        y = []
+
+    
+        monthly_total = sum(dict.values()) # gets current months values
+        y.append(monthly_total)
+
+        with open("monthly.txt", "r", encoding="utf-8") as monthly_file: # opens monthly.txt as monthly_file
+            for value in monthly_file: # gets each value in monthly_file
+                if value.strip(): # checks if values exists
+                    y.append(float(value)) # appends all current months expense values to y
+
+        with open("monthly.txt", "w", encoding="utf-8") as monthly_file: # opens monthly.txt as monthly_file
+                            monthly_file.write(f"{y}\n") # writes new values into the monthly.txt
+        
+        months = enumerate(y, start=1) # gets months based of number of y values
+
+        for month, value in months: # gets each month and value from months 
+            x.append(month) # appends the months to x
+
+        n = len(x) # sets n equal to the length of x
+
+        if n < 2: # checks if there is more than two months
+            print("Not enough months to provide accurate predictions.")
+            return # returns nothing
+
+        y_mean = sum(y) / n # calculates y_mean
+        x_mean = sum(x) / n # calculates x_mean
+
+        for num in range(n): # loops through till it reaches n - 1
+            numerator = 0 if num == 0 else numerator # sets numerator to zero if num equals zero
+            numerator += (x[num] - x_mean) * (y[num] - y_mean) # calculates the numerator
+
+        denominator = sum((value - x_mean) ** 2 for value in x ) # calculates the denominator
+    
+
+        if denominator == 0: # checks if denominator equals zero
+            print("Not enough months provided to get accurate data") # prints message
+            return # returns nothing
+
+        # Calculate slope and intercept
+        slope = numerator / denominator
+        intercept = y_mean - slope * x_mean
+
+        # Predict next month's expenses
+        prediction = slope * (n + 1) + intercept
+        prediction = max(0.0, prediction) # makes sure prediction doesnt equal zero
+
+        print(f"Next month's predicted expenses: ${prediction:.2f}") # prints prediction
+
+        return prediction #returns prediction
 
     # Allows the user to assign unknown expenses to a category.
-    @staticmethod
+    @staticmethod # initalizes method as a static method
     def category_add(expense_list):
         updated_unusual = []
 
@@ -359,7 +413,7 @@ def user_choice(yes_or_no):
 yes_or_no = input("Would you like to use a file? [y/n]: ")
 
 # Gets both the unusual and totals from the users selected input method.
-unusual, totals = user_choice(yes_or_no)
+unusual, totals, prediction = user_choice(yes_or_no)
 
 
 # Displays the total amount spent in each category.
@@ -377,7 +431,6 @@ if unusual: # checks if unusual list exists
         print(f"{name}: ${amount:.2f}") # prints in correct format
 else:
     print("No unusual expenses this month") # prints if unusual doesnt exist
-
 
 # Creates and displays a pie chart of the monthly expense totals using visualization of expenses method.
 expenses.visualization_of_expenses(totals)
